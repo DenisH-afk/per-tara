@@ -1,0 +1,853 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Per Tara</title>
+<meta name="description" content="Un giglio da aprire con calma.">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#1d0613">
+<meta property="og:title" content="Per Tara">
+<meta property="og:description" content="Un giglio da aprire con calma.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='%23ff7fb0' d='M16 28C6 20 3 15 3 10a7 7 0 0 1 13-3 7 7 0 0 1 13 3c0 5-3 10-13 18z'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=EB+Garamond:ital,wght@1,500;1,700&family=Pinyon+Script&display=swap">
+<style>
+:root{color-scheme:dark}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;background:#1d0613;overflow:hidden;font:italic 700 19px/1 "EB Garamond","Palatino Linotype",Palatino,Georgia,serif;color:#ffd3e3}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab;transition:opacity .9s ease}
+canvas:active{cursor:grabbing}
+canvas.off{opacity:0}
+h1{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);margin:0}
+nav{position:fixed;right:14px;bottom:14px;display:flex;gap:4px}
+button{min-height:44px;padding:0 18px;border:0;border-radius:22px;background:transparent;color:inherit;font:inherit;font-weight:500;cursor:pointer;opacity:.72;transition:opacity 1.2s ease,visibility 1.2s,background-color .3s}
+button:hover,button:focus-visible,button[aria-pressed=true]{opacity:1}
+button:hover,button:focus-visible{background:#ff7fb02e}
+button:focus-visible{outline:2px solid #ffb3cf;outline-offset:2px}
+#again:not(.on){opacity:0;visibility:hidden}
+/* la dedica: si scrive da sinistra a destra, come con la penna */
+.ink{position:fixed;margin:0;pointer-events:none;color:#ffe3ec;font:400 1em/1 "Pinyon Script","Palatino Linotype",cursive;text-shadow:0 0 .18em #ff7fb0b0,0 0 .6em #ff4f9366;
+  -webkit-mask:linear-gradient(100deg,#000 42%,transparent 56%) 100% 0/240% 100% no-repeat;mask:linear-gradient(100deg,#000 42%,transparent 56%) 100% 0/240% 100% no-repeat;
+  opacity:0;filter:blur(10px);transition:opacity 1.4s ease,filter 1.6s ease,-webkit-mask-position 0s 1.6s,mask-position 0s 1.6s}
+.ink.on{opacity:1;filter:none;-webkit-mask-position:0 0;mask-position:0 0;transition:opacity .5s ease,filter .5s ease,-webkit-mask-position 2.8s cubic-bezier(.45,.1,.4,1),mask-position 2.8s cubic-bezier(.45,.1,.4,1)}
+#intro{inset:0;margin:auto;width:max-content;height:max-content;padding:.35em .5em;font-size:min(20vw,28vh,190px)}
+#card{left:clamp(8px,4vw,84px);bottom:clamp(20px,7vh,84px);padding:.3em .4em;font-size:clamp(76px,17.5vmin,200px)}
+#card small{display:block;margin:.5em 0 0 .3em;max-width:13em;text-wrap:balance;font:italic 500 clamp(19px,2.9vmin,29px)/1.3 "EB Garamond","Palatino Linotype",Palatino,Georgia,serif;text-shadow:0 0 .5em #1d0613}
+@media (max-aspect-ratio:1/1){
+  #card{left:0;right:0;top:max(12px,3vh);bottom:auto;text-align:center;font-size:min(25vw,170px)}
+  #card small{max-width:none;margin:.3em 0 0}
+  nav{left:0;right:0;justify-content:center}
+}
+p{position:fixed;inset:0;margin:auto;height:max-content;max-width:26em;padding:0 24px;text-align:center;line-height:1.4}
+</style>
+</head>
+<body>
+<h1>Per Tara: un giglio rosa fatto di "ti amo" in tutte le lingue del mondo</h1>
+<canvas id="c" role="img" aria-label="Un giglio rosa composto dalla frase ti amo in tutte le lingue: nasce chiuso, sboccia e gira su se stesso"></canvas>
+<div class="ink" id="intro" aria-hidden="true">Per Tara</div>
+<div class="ink" id="card">Tara<small>ti amo in tutte le lingue del mondo</small></div>
+<nav>
+  <button id="again" type="button">Ricomincia</button>
+  <button id="play" type="button" aria-pressed="false">Musica</button>
+</nav>
+<p id="no" hidden>Questo browser non riesce a disegnare il giglio: serve WebGL 2. Aprilo con una versione recente di Chrome, Edge, Firefox o Safari.</p>
+
+<script>
+// "Ti amo", una lingua (o dialetto) per riga.
+const PHRASES = `Tara
+Ti amo Tara
+Tara, ti amo
+Ti amo
+I love you
+Je t’aime
+Te quiero
+Te amo
+Eu te amo
+Amo-te
+Ich liebe dich
+Ik hou van jou
+Ek het jou lief
+Ech hunn dech gär
+Ik hâld fan dy
+Ik heff di leev
+I lieb di
+I mog di
+Jeg elsker dig
+Jeg elsker deg
+Eg elskar deg
+Jag älskar dig
+Ég elska þig
+Eg elski teg
+Ic lufie þē
+Minä rakastan sinua
+Ma armastan sind
+Mun ráhkistan du
+Es tevi mīlu
+Aš tave myliu
+Kocham cię
+Przaja ci
+Jô cebie kòchóm
+Miluji tě
+Ľúbim ťa
+Ja će lubuju
+Szeretlek
+Te iubesc
+Të dua
+Volim te
+Ljubim te
+Волим те
+Те сакам
+Обичам те
+Я тебя люблю
+Я тебе кохаю
+Я цябе кахаю
+Σ’ αγαπώ
+T’estimo
+Quérote
+Quiérote
+T’aimi
+Maite zaitut
+Jau t’am
+Ti vuei ben
+Te vojo ben
+Te vöri ben
+Te veuggio ben
+It veuj bin
+Te voglio bene
+Ti vogghiu beni
+Deo t’amo
+Ti tengu caru
+Te kero bien
+Inħobbok
+Mo ghrá thú
+Tá grá agam duit
+Tha gaol agam ort
+Ta graih aym ort
+Rwy’n dy garu di
+Da garout a ran
+My a’th kar
+Kamav tut
+Mi amas vin
+Io te ama
+Seni seviyorum
+Səni sevirəm
+Men seni sevaman
+Men seni söýýärin
+Bän seni beenerim
+Мен сені сүйемін
+Мен сени сүйөм
+Мин сине яратам
+Мин һине яратам
+Эпӗ сана юрататӑп
+Мин эйигин таптыыбын
+Мен сеңээ ынак мен
+Би чамд хайртай
+Би шамда дуратайб
+Би чамд дуртав
+Мон тонэ яратӥсько
+Мон тонь вечкан
+Ме тэнӧ радейта
+Мый тыйым йӧратем
+Æз дæ уарзын
+Суна хьо еза
+Фӏыуэ узолъагъу
+Дие мун йокьула
+Ман туро дӯст медорам
+მიყვარხარ
+Ես քեզ սիրում եմ
+אני אוהב אותך
+איך האָב דיך ליב
+أحبك
+بحبك
+كنبغيك
+دوستت دارم
+مجھے تم سے محبت ہے
+زه له تا سره مینه لرم
+خۆشم دەوێیت
+مەن سېنى ياخشى كۆرىمەن
+مون کي توسان پيار آهي
+Ez ji te hez dikim
+मुझे तुमसे प्यार है
+माझं तुझ्यावर प्रेम आहे
+म तिमीलाई माया गर्छु
+हम तोहरा से प्यार करीला
+अहं त्वयि स्निह्यामि
+আমি তোমাকে ভালোবাসি
+মই তোমাক ভাল পাওঁ
+ਮੈਂ ਤੈਨੂੰ ਪਿਆਰ ਕਰਦਾ ਹਾਂ
+હું તને પ્રેમ કરું છું
+ମୁଁ ତୁମକୁ ଭଲପାଏ
+நான் உன்னை காதலிக்கிறேன்
+నేను నిన్ను ప్రేమిస్తున్నాను
+ನಾನು ನಿನ್ನನ್ನು ಪ್ರೀತಿಸುತ್ತೇನೆ
+ഞാൻ നിന്നെ സ്നേഹിക്കുന്നു
+මම ඔයාට ආදරෙයි
+އަހަރެން ކަލާ ދެކެ ލޯބިވޭ
+ฉันรักเธอ
+ຂ້ອຍຮັກເຈົ້າ
+ខ្ញុំស្រឡាញ់អ្នក
+ငါမင်းကိုချစ်တယ်
+ང་ཁྱེད་ལ་དགའ་པོ་ཡོད
+我爱你
+我愛你
+我鍾意你
+吾爱侬
+Góa ài lí
+愛してる
+かなさんどー
+사랑해
+Anh yêu em
+Em yêu anh
+Kuv hlub koj
+Aku cinta kamu
+Saya cintakan awak
+Aku tresna kowe
+Abdi bogoh ka anjeun
+Mahal kita
+Gihigugma ko ikaw
+Palangga ta ka
+Ay-ayatenka
+Kaluguran daka
+Namumutan ta ka
+Inar-aro taka
+Ha’u hadomi ó
+Hu guaiya hao
+Kei te aroha au ki a koe
+Aloha wau iā ʻoe
+Ou te alofa iā te oe
+ʻOku ou ʻofa ʻiate koe
+Ua here vau ia ʻoe
+Au domoni iko
+Mi laikim yu
+Mi lavem yu
+Tiako ianao
+Nakupenda
+Ngiyakuthanda
+Ndiyakuthanda
+Ngiyakutsandza
+Ke a o rata
+Ke a go rata
+Ndza ku rhandza
+Ndi a ni funa
+Ndinokuda
+Ndimakukonda
+Ndagukunda
+Nalikutemwa
+Nalingi yo
+Nkwagala
+Nĩngwendete
+Aheri
+A hụrụ m gị n’anya
+Mo nífẹ̀ẹ́ rẹ
+Ina son ki
+Me dɔ wo
+Me lɔ̃ wò
+Nob naa la
+Mi yidi ma
+N b’i fɛ
+Waan ku jeclahay
+Sin jaalladha
+Ḥemmleɣ-kem
+እወድሻለሁ
+የፍቅረኪ እየ
+Mwen renmen ou
+Mo kontan twa
+Mi ta stima bo
+Mi luv yuh
+Mi lobi yu
+Rohayhu
+Munakuyki
+Munsma
+Nimitztlazohtla
+In yaakumech
+Asavakkit
+ᓇᒡᓕᒋᕙᒋᑦ
+ᎬᎨᏳᎢ
+Ayóó ánííníshní
+Kisâkihitin
+Gizaagi’in
+Thečhíȟila
+Konnorónhkhwa`.split('\n');
+
+const $ = id => document.getElementById(id);
+const canvas = $('c'), again = $('again');
+const gl = canvas.getContext('webgl2', {alpha: false, antialias: false, powerPreference: 'high-performance'});
+const {PI, sin, cos, min, max, pow, sqrt, random, hypot} = Math;
+const lerp = (a, b, t) => a + (b - a) * t;
+const clamp = x => min(1, max(0, x));
+const smooth = (a, b, x) => { x = clamp((x - a) / (b - a)); return x * x * (3 - 2 * x); };
+const norm = a => { const l = hypot(...a) || 1; return a.map(x => x / l); };
+const cross = (a, b) => [a[1]*b[2]-a[2]*b[1], a[2]*b[0]-a[0]*b[2], a[0]*b[1]-a[1]*b[0]];
+const add = (a, b, k = 1) => a.map((x, i) => x + b[i] * k);
+
+/* ---------- Tempi dell'animazione, in secondi ---------- */
+const WORDS_AT = 3.4, BEAT_AT = 14.2, OPEN_AT = 17, OPEN_FOR = 8.5, SPIN_AT = 22, DONE = 27;
+// il battito del cuore: due colpi ravvicinati, poi una pausa
+const heartbeat = t => {
+  const p = (t - BEAT_AT + 9 * 1.35) % 1.35, hit = (at, w) => Math.exp(-(((p - at) / w) ** 2));
+  const strength = smooth(BEAT_AT - .2, BEAT_AT + .8, t) * (1 - .72 * smooth(OPEN_AT + 1, OPEN_AT + 4, t));
+  return strength * (hit(.16, .075) + .65 * hit(.44, .1));
+};
+
+/* ---------- Il fiore: ogni parte è una superficie lungo una curva ----------
+   Righe della tabella: 0-2 petali esterni, 3-5 interni, 6-8 foglie, 9 stelo,
+   10-15 filamenti, 16 pistillo, 17-22 antere, 23 stigma.
+   Ogni riga: M campioni (raggio, altezza, angolo, larghezza) + 4 celle con la posizione. */
+const M = 48, COLS = M + 4, ROWS = 24;
+const table = new Float32Array(COLS * ROWS * 4);
+const PETAL = 0, GREEN = 1, FILAMENT = 2, ANTHER = 3;
+
+// partenza e durata dell'arrivo delle parole, dalla base alla punta
+const arrival = k => { const [at, span] = k < 3 ? [2.6, 4.4] : k < 6 ? [2.1, 4.6] : k < 9 ? [1.4, 1.6] : k === 9 ? [2.2, -1.8] : [3.2, 2.6]; return [WORDS_AT + at, span]; };
+const FLIGHT = 3.4, STEM = 3.4;
+
+const petalShape = v => (.24 + .76 * smooth(0, .5, v)) * (1 - pow(v, 2.6));
+const petalWidth = k => k < 3 ? .19 : .265;
+const leafShape = v => .072 * pow(sin(PI * pow(clamp(v * .985 + .015), .7)), .9);
+const antherShape = (v, r) => r * sqrt(max(0, 1 - (2 * v - 1) ** 2));
+
+function curve(k, O, R, A, {tube = 0, spin = 0, open = 1, kind, L, r0 = 0, theta, width}) {
+  let r = r0, y = 0, before = 0, p = k * COLS * 4;
+  const ds = L / (M - 1);
+  for (let i = 0; i < M; i++) {
+    const v = i / (M - 1), th = theta(v);
+    if (i) { const m = (th + before) / 2; r += sin(m) * ds; y += cos(m) * ds; }
+    before = th;
+    table[p++] = r; table[p++] = y; table[p++] = th; table[p++] = width(v);
+  }
+  const [t0, span] = arrival(k);
+  table.set([...O, tube, ...R, open, ...A, spin, t0 + FLIGHT * .72, span, kind, 0], p);
+  const end = add(add(O, R, r), A, y), dir = add(R.map(x => x * sin(before)), A, cos(before));
+  return {end, dir};
+}
+
+function pose(t, spin) {
+  const opened = smooth(OPEN_AT, OPEN_AT + OPEN_FOR, t), swell = .47 * (1 + .075 * heartbeat(t));
+  const sway = sin(t * .55) * .02, tilt = lerp(.1, .74, smooth(OPEN_AT, OPEN_AT + OPEN_FOR + 1, t)) + sway;
+  const A = norm([lerp(.03, -.1, opened) + sin(t * .4) * .014, cos(tilt), sin(tilt)]);
+  const X = norm(cross(A, [0, 0, 1])), Z = cross(X, A);
+  const around = a => add(X.map(x => x * cos(a)), Z, sin(a));
+  const O = [0, 0, 0];
+
+  for (let k = 0; k < 6; k++) {
+    const outer = k < 3, a = (k % 3) * PI * 2 / 3 + (outer ? 0 : PI / 3) + spin;
+    const from = OPEN_AT + (outer ? 0 : .7) + (k % 3) * .28;
+    const o = smooth(from, from + OPEN_FOR - 1.2, t);
+    const breath = o * .028 * sin(t * .8 + k * 1.3);
+    const L = lerp(.84, 1, o), r0 = outer ? .042 : .03;
+    const local = v => { const x = clamp(o * 1.45 - .45 * v); return x * x * (3 - 2 * x); };
+    curve(k, O, around(a), A, {
+      kind: PETAL, open: o, L, r0,
+      theta: v => lerp(swell * cos(PI * v) - .036, (outer ? .2 + 2.1 * pow(v, 1.5) : .16 + 1.86 * pow(v, 1.55)) + breath * v, local(v)),
+      width: v => lerp((outer ? 1.16 : 1.02) * (r0 + .84 * (swell / PI * sin(PI * v) - .036 * v)) * (1 - pow(v, 14)), petalWidth(k) * petalShape(v), local(v))
+    });
+  }
+
+  // stelo: parte dal fiore e si raddrizza scendendo
+  const bend = Math.acos(A[1]), side = norm([-A[0], 0, -A[2]]), down = [0, -1, 0];
+  curve(9, O, side, down, {kind: GREEN, tube: 1, spin: -spin, L: STEM, theta: v => bend * pow(1 - v, 4), width: v => .027 + .02 * pow(1 - v, 26)});
+  const stemAt = v => { const i = (9 * COLS + Math.round(v * (M - 1))) * 4; return add(add(O, side, table[i]), down, table[i + 1]); };
+  [[.2, 2.75, .72], [.28, .35, .8], [.37, 3.6, .66]].forEach(([v, a, L], i) => {
+    const w = sin(t * .5 + i * 2) * .03;
+    curve(6 + i, stemAt(v), [cos(a), 0, sin(a) * .8 + .2], [0, 1, 0], {kind: GREEN, L, theta: s => .42 + 1.35 * pow(s, 1.4) + w * s, width: leafShape});
+  });
+
+  // stami e pistillo: dentro il bocciolo restano raccolti
+  const so = smooth(OPEN_AT + 1, OPEN_AT + OPEN_FOR, t), len = lerp(.42, .66, so);
+  for (let k = 0; k < 7; k++) {
+    const pistil = k === 6, R = around(k * PI / 3 + PI / 6 + spin);
+    const w = .02 * sin(t * .9 + k * 2) * so;
+    const tip = curve(10 + k, O, R, A, {
+      kind: FILAMENT, tube: 1, L: len * (pistil ? 1.14 : 1), r0: pistil ? 0 : .012,
+      theta: v => pistil ? .1 * so * v + w * v : lerp(.02, .1 + .62 * pow(v, 1.3), so) + w * v,
+      width: v => pistil ? .0125 : .0095
+    });
+    const across = norm(add(cross(cross(A, R), tip.dir), tip.dir, pistil ? 9 : -.25));
+    const size = lerp(.7, 1, so), half = (pistil ? .03 : .1) * size;
+    curve(17 + k, add(tip.end, across, -half), norm(cross(across, cross(A, R))), across, {
+      kind: ANTHER, tube: 1, L: half * 2, theta: () => 0, width: v => antherShape(v, (pistil ? .031 : .027) * size)
+    });
+  }
+  return {A, opened};
+}
+
+/* ---------- Le parole disegnate in un'unica immagine ---------- */
+const LATIN = /^[\p{Script=Latin}\p{Script=Greek}\p{Script=Cyrillic}\p{Script=Inherited}\p{Script=Common}]+$/u;
+const FAMILY = '"EB Garamond","Palatino Linotype",Palatino,Georgia,"Segoe UI","Nirmala UI","Noto Sans",sans-serif';
+const CELL = 96, WIDE = 4096;
+
+function atlas() {
+  const probe = document.createElement('canvas'); probe.width = probe.height = 32;
+  const pc = probe.getContext('2d', {willReadFrequently: true}), seen = new Map();
+  const look = ch => {
+    if (!seen.has(ch)) {
+      pc.clearRect(0, 0, 32, 32); pc.font = `700 22px ${FAMILY}`; pc.fillText(ch, 3, 24);
+      seen.set(ch, pc.getImageData(0, 0, 32, 32).data.join());
+    }
+    return seen.get(ch);
+  };
+  const missing = look('\u0378');   // carattere inesistente: il rettangolo vuoto
+  const readable = PHRASES.filter(p => LATIN.test(p) || ![...p].some(ch => /\p{L}/u.test(ch) && look(ch) === missing));
+
+  const cv = document.createElement('canvas'), g = cv.getContext('2d');
+  let x = 0, row = 0;
+  const cells = readable.map(text => {
+    const latin = LATIN.test(text);
+    const font = s => `${latin ? 'italic ' : ''}700 ${s}px ${FAMILY}`;
+    let size = latin ? 86 : 68;
+    g.font = font(size);
+    let m = g.measureText(text);
+    const tall = m.actualBoundingBoxAscent + m.actualBoundingBoxDescent;
+    if (tall > CELL - 10) { size *= (CELL - 10) / tall; g.font = font(size); m = g.measureText(text); }
+    const w = Math.ceil(m.actualBoundingBoxLeft + m.actualBoundingBoxRight) + 16;
+    if (x + w > WIDE) { x = 0; row++; }
+    const cell = {text, font: font(size), x, row, w, left: m.actualBoundingBoxLeft + 8,
+      base: (CELL + m.actualBoundingBoxAscent - m.actualBoundingBoxDescent) / 2};
+    x += w;
+    return cell;
+  });
+  cv.width = WIDE; cv.height = (row + 1) * CELL;
+  g.fillStyle = '#000'; g.fillRect(0, 0, cv.width, cv.height); g.fillStyle = '#fff';
+  for (const c of cells) {
+    g.font = c.font; g.fillText(c.text, c.x + c.left, c.row * CELL + c.base);
+    c.uv = [c.x / WIDE, (c.row + 1) * CELL / cv.height, (c.x + c.w) / WIDE, c.row * CELL / cv.height];
+    c.aspect = c.w / CELL;
+  }
+  return {image: cv, cells};
+}
+
+/* ---------- Dove va ogni parola ---------- */
+function compose(cells) {
+  const out = [], short = cells.filter(c => c.aspect < 2.9);
+  const dealer = list => { let deck = []; return () => { if (!deck.length) deck = [...list].sort(() => random() - .5); return deck.pop(); }; };
+  const hers = cells.filter(c => c.text.includes('Tara'));
+  const any = dealer([...cells, ...hers, ...hers, ...hers]), small = dealer(short);
+  const start = () => { const z = random() * 2 - 1, a = random() * PI * 2, r = 2.1 + random() * 2.6, s = sqrt(1 - z * z); return [r * s * cos(a) * 1.25, r * z, r * s * sin(a)]; };
+
+  // righe di testo lungo la superficie, giustificate da v0 a v1
+  const cover = (k, face, rows, L, half, v0, v1, deal = any) => {
+    const [t0, span] = arrival(k);
+    for (let i = 0; i < rows; i++) {
+      const u = (i + .5) / rows * 2 - 1, line = [];
+      let v = v0 - random() * .04;
+      while (v < v1) {
+        const c = deal(), len = c.aspect * 1.16 * 2 * max(half(min(v + .03, v1)), .012) / rows / L;
+        line.push([c, v, len]); v += len;
+      }
+      const s = (v1 - v0) / (v - line[0][1]), first = line[0][1];
+      for (const [c, a, len] of line) {
+        const from = v0 + (a - first) * s, h = 1.2 / rows;
+        out.push(u - h, u + h, from, from + len * s, ...c.uv, ...start(),
+          t0 + span * (from + len * s / 2) + (random() - .5) * 1.5, k, face, random(), FLIGHT * (.8 + random() * .4));
+      }
+    }
+  };
+  for (let k = 0; k < 6; k++) for (const face of [1, -1])
+    cover(k, face, k < 3 ? 10 : 12, 1, v => petalWidth(k) * petalShape(v), .02, .995);
+  for (let k = 6; k < 9; k++) for (const face of [1, -1]) cover(k, face, 4, .73, leafShape, .02, .97);
+  cover(9, -1, 5, STEM, () => .027 * PI, 0, 1);
+  for (let k = 10; k < 17; k++) cover(k, -1, 3, .66, () => .008 * PI, .03, 1);
+  for (let k = 17; k < 24; k++) cover(k, -1, 5, k < 23 ? .17 : .05, () => .019 * PI, .06, .94, small);
+  // il profumo: parole che salgono dal cuore del fiore aperto
+  for (let i = 0; i < 44; i++) out.push(0, 0, 0, 0, ...any().uv, random(), random(), random(), 0, -1, 1, i / 44, 1);
+  return new Float32Array(out);
+}
+
+/* ---------- Shader ---------- */
+const HEAD = `#version 300 es
+precision highp float; precision highp int; precision highp sampler2D;
+const float PI=3.14159265;
+uniform float time;
+uniform vec3 eye;
+float s01(float a,float b,float x){return smoothstep(a,b,x);}
+vec3 tint(float kind,float u,float v){
+  if(kind<.5){
+    float e=abs(u);
+    vec3 c=mix(vec3(.98,.27,.55),vec3(1.,.50,.71),s01(.02,.5,e));
+    c=mix(c,vec3(1.,.68,.81),s01(.42,1.,e)*.9);
+    c=mix(c,vec3(1.,.76,.86),s01(.72,1.,v)*.5);
+    return mix(vec3(1.,.58,.72),c,s01(.0,.3,v));
+  }
+  if(kind<1.5) return mix(vec3(.72,.24,.47),vec3(.93,.46,.67),abs(u)*.6+v*.25);
+  if(kind<2.5) return vec3(1.,.80,.89);
+  return vec3(1.,.44,.68);
+}`;
+
+const SURFACE = `
+uniform sampler2D curves;
+uniform vec3 cx,cy,cz; uniform vec2 lens; uniform float shift;
+const int M=${M};
+struct Spot{vec3 p,n;float open;};
+vec4 cell(int i,int k){return texelFetch(curves,ivec2(i,k),0);}
+float fold(float u,float v,float k){
+  float late=s01(.15,.65,v);
+  float ripple=.032*sin(v*10.+k*2.1+u*.9)*u*u*late-.03*u*u*s01(.55,.9,v);
+  return ripple*(1.-s01(.72,1.,v))-.016*exp(-u*u*55.)*s01(0.,.15,v)*(1.-v);
+}
+Spot surf(int k,float u,float v){
+  float x=clamp(v,0.,1.)*float(M-1); int i=min(int(x),M-2);
+  vec4 c=mix(cell(i,k),cell(i+1,k),x-float(i)),O=cell(M,k),R=cell(M+1,k),A=cell(M+2,k);
+  vec3 B=cross(A.xyz,R.xyz),T=sin(c.z)*R.xyz+cos(c.z)*A.xyz,N=sin(c.z)*A.xyz-cos(c.z)*R.xyz;
+  Spot s; s.open=R.w; s.p=O.xyz+R.xyz*c.x+A.xyz*c.y;
+  if(O.w>.5){
+    float a=u*PI+A.w; vec3 q=B*sin(a)-N*cos(a);
+    s.p+=q*c.w; s.n=-q; return s;
+  }
+  float rho=max(abs(c.x),c.w/1.4); if(k>5) rho=max(.05,c.w/.9);
+  float a=u*c.w/rho,f=k>5?0.:fold(u,v,float(k))*R.w,e=.01;
+  vec3 n=N*cos(a)-B*sin(a),b=B*cos(a)+N*sin(a);
+  s.p+=B*rho*sin(a)+N*rho*(1.-cos(a))+n*(f-(k>5?0.:(1.-R.w)*.008*u));
+  if(k<6){
+    float fv=(fold(u,v+e,float(k))-fold(u,v-e,float(k)))/(2.*e)*R.w,fu=(fold(u+e,v,float(k))-fold(u-e,v,float(k)))/(2.*e)*R.w;
+    n=normalize(n-T*fv-b*fu/max(c.w,.05));
+  }
+  s.n=n; return s;
+}
+vec4 project(vec3 p){
+  vec3 d=p-eye; float z=dot(d,cz);
+  return vec4(dot(d,cx)*lens.x-shift*z,dot(d,cy)*lens.y,-1.00668*z-.20067,-z);
+}`;
+
+const LIGHT = `
+const vec3 KEY=normalize(vec3(-.45,.75,.62));
+vec3 shade(vec3 n){
+  float d=dot(n,KEY),soft=.5+.5*d;          // luce morbida
+  float t=soft*soft+.3*max(0.,-d);          // più quella che attraversa il petalo
+  return mix(vec3(.66,.36,.54),vec3(1.12,1.06,1.08),t);
+}`;
+
+const wordVS = HEAD + SURFACE + LIGHT + `
+in vec2 q; in vec4 place,rect,from,info;
+uniform float ratio,scent,pulse;
+out vec2 uv; out vec4 col;
+void main(){
+  uv=mix(rect.xy,rect.zw,q);
+  float aspect=(rect.z-rect.x)/abs(rect.w-rect.y)*ratio,seed=info.z;
+  vec2 c=q-.5; vec3 P; float a;
+  if(info.x<0.){
+    float life=fract(time*.034+seed); vec4 A=cell(M+2,0);
+    float turn=from.x*6.28+time*.12+life*2.4,wide=.1+1.15*pow(life,.8)*(.3+from.y);
+    vec3 R=normalize(cross(A.xyz,vec3(.2,.1,1.))),Q=cross(A.xyz,R);
+    P=A.xyz*(.5+life*.7)+vec3(0.,life*.9,0.)+(R*cos(turn)+Q*sin(turn))*wide;
+    P-=cz*(max(0.,dot(P,cz))+.3);
+    float h=.026+.016*from.z; P+=cx*c.x*h*aspect+cy*c.y*h;
+    a=scent*.5*s01(.22,.5,life)*(1.-s01(.6,1.,life));
+    col=vec4(mix(vec3(1.,.52,.72),vec3(1.,.82,.89),from.z),a);
+    gl_Position=project(P); return;
+  }
+  int k=int(info.x+.5); float face=info.y;
+  float g=clamp((time-from.w)/info.w,0.,1.);
+  float e=g<.5?4.*g*g*g:1.-pow(2.-2.*g,3.)*.5;
+  float land=s01(.5,.98,g);
+  float u=mix(place.x,place.y,face>0.?q.y:1.-q.y),v=mix(place.z,place.w,q.x);
+  Spot s=surf(k,u,v),m=surf(k,(place.x+place.y)*.5,(place.z+place.w)*.5);
+  vec3 onPetal=s.p+s.n*face*.0035;
+
+  vec3 fly=from.xyz+.16*sin(time*.5+seed*vec3(40.,70.,90.));
+  float w=(1.-e)*(1.6+seed*1.4),cw=cos(w),sw=sin(w);
+  fly=mix(fly,m.p,e); vec3 rel=fly-m.p; rel.xz=mat2(cw,sw,-sw,cw)*rel.xz; fly=m.p+rel;
+  fly.y+=sin(e*PI)*(seed-.5)*.7;
+  float r=(1.-e)*(seed-.5)*.5,h=mix(.055+.05*fract(seed*7.),.045,e);
+  vec2 cr=mat2(cos(r),sin(r),-sin(r),cos(r))*(c*vec2(h*aspect,h));
+  P=mix(fly+cx*cr.x+cy*cr.y,onPetal,land);
+
+  vec3 view=normalize(eye-P); float facing=dot(s.n*face,view);
+  float appear=s01(-1.7,0.,time-from.w)*s01(3.,4.6,time)*s01(.5,1.5,distance(eye,P));
+  a=appear*mix(mix(.85,.3,s01(3.,8.,distance(eye,P))),s01(-.02,.2,facing),land);
+  float kind=cell(M+3,k).z;
+  vec3 base=tint(kind,(place.x+place.y)*.5,(place.z+place.w)*.5);
+  if(kind<.5&&face>0.) base*=mix(1.,mix(.38,1.,s01(.05,.42,v)),land);   // ombra nel cuore del fiore
+  vec3 lit=mix(vec3(1.),shade(s.n*face),land);
+  float rim=pow(1.-clamp(facing,0.,1.),3.)*land*.35;
+  col=vec4(base*lit*(.86+.3*fract(seed*13.))+vec3(1.,.60,.77)*rim+vec3(1.,.6,.75)*.5*s01(.8,.97,g)*(1.-s01(0.,1.4,time-from.w-info.w)),a);
+  col.rgb*=1.+.4*pulse;
+  gl_Position=project(P);
+}`;
+const wordFS = HEAD + `
+uniform sampler2D words; in vec2 uv; in vec4 col; out vec4 o;
+void main(){
+  float a=smoothstep(.1,.62,texture(words,uv,-.6).r)*col.a;
+  if(a<.004) discard;
+  o=vec4(min(col.rgb,1.)*a,a);
+}`;
+
+const skinVS = HEAD + SURFACE + `
+in vec2 q; out vec3 wp,wn; out vec4 info; out float grow;
+void main(){
+  int k=gl_InstanceID; float u=q.x*2.-1.,v=q.y;
+  Spot s=surf(k,u,v); vec4 t=cell(M+3,k);
+  if(t.z>.5&&k>8) s.p+=s.n*mix(cell(int(v*float(M-1)),k).w,cell(min(int(v*float(M-1))+1,M-1),k).w,fract(v*float(M-1)))*(t.z>1.5&&t.z<2.5?.55:.3);
+  wp=s.p; wn=k>8?-s.n:s.n; info=vec4(u,v,t.z,s.open);
+  grow=s01(0.,1.6,time-t.x-t.y*v);
+  gl_Position=project(s.p);
+}`;
+const skinFS = HEAD + LIGHT + `
+uniform float pulse;
+in vec3 wp,wn; in vec4 info; in float grow; out vec4 o;
+void main(){
+  if(grow<.01) discard;
+  vec3 view=normalize(eye-wp),n=normalize(wn); float f=dot(n,view); if(f<0.) n=-n; f=abs(f);
+  vec3 c=tint(info.z,info.x,info.y);
+  vec3 lit=shade(n),deep=info.z>2.5?vec3(.34,.015,.13):info.z>1.5?c*vec3(.80,.52,.64):c*c*vec3(.54,.38,.46);
+  float veins=.9+.1*cos(info.x*60.);
+  vec3 col=deep*lit*lit*.82*(info.z<.5?veins:1.);
+  col+=c*pow(1.-f,3.)*.22;
+  col*=mix(.42,1.,smoothstep(.0,.42,info.y+(info.z<.5?0.:1.)));
+  o=vec4(col*(1.+.9*pulse)*grow,grow)*.985;
+}`;
+
+// petali che cadono (i primi PETALS) e piccole luci che salgono
+const PETALS = 34, LIGHTS = 80;
+const driftVS = HEAD + SURFACE + `
+in vec2 q; uniform float amount; out vec2 at; out vec4 tone; out float haze;
+float rnd(float n){return fract(sin(n*127.1+3.7)*43758.5453);}
+void main(){
+  float i=float(gl_InstanceID),a=rnd(i),b=rnd(i+50.),c=rnd(i+100.),d=rnd(i+150.);
+  at=q*2.-1.; vec3 P;
+  if(gl_InstanceID<${PETALS}){
+    float life=fract(time*(.028+.02*b)+a),near=rnd(i+200.);
+    vec3 home=cx*(c*2.-1.)*2.3+cz*mix(-1.6,2.1,near)+cy*mix(1.75,-1.75,life);
+    home+=cx*(.22*sin(time*.55+a*20.)+.3*(life-.5))+cz*.12*cos(time*.43+b*20.);
+    float s=mix(.05,.085,d),x=at.x*s,y=at.y*s*.5;
+    vec3 v=vec3(x,y,.3*x*x/s-.45*y*y/s),n=vec3(0.,0.,1.);
+    float r1=time*(.35+.4*a)+a*30.,r2=time*(.5+.4*c)+c*30.;
+    mat2 m1=mat2(cos(r1),sin(r1),-sin(r1),cos(r1)),m2=mat2(cos(r2),sin(r2),-sin(r2),cos(r2));
+    v.yz=m1*v.yz; v.xz=m2*v.xz; n.yz=m1*n.yz; n.xz=m2*n.xz;
+    float r3=b*6.28+.4*sin(time*.3+b*9.); v.xy=mat2(cos(r3),sin(r3),-sin(r3),cos(r3))*v.xy;
+    P=home+cx*v.x+cy*v.y+cz*v.z;
+    haze=mix(.06,.5,s01(.9,2.1,mix(-1.6,2.1,near)));
+    float turn=abs(n.z);
+    tone=vec4(mix(vec3(.90,.30,.54),vec3(1.,.58,.75),turn),s01(.06,.34,turn)*amount*s01(0.,.12,life)*(1.-s01(.86,1.,life))*mix(.85,.4,s01(.9,2.1,mix(-1.6,2.1,near))));
+  } else {
+    float life=fract(time*(.022+.02*b)+a);
+    P=cx*(c*2.-1.)*2.2+cz*(d*3.-1.9)+cy*mix(-1.5,1.5,life)+cx*.12*sin(time*.4+a*30.);
+    float s=mix(.008,.026,b*b); P+=(cx*at.x+cy*at.y)*s;
+    float twinkle=.45+.55*sin(time*(1.+c*1.6)+a*40.);
+    tone=vec4(vec3(1.,.70,.74),-(.25+.75*amount)*max(0.,twinkle)*sin(life*PI)*.8); haze=0.;
+  }
+  gl_Position=project(P);
+}`;
+const driftFS = HEAD + `
+in vec2 at; in vec4 tone; in float haze; out vec4 o;
+void main(){
+  if(tone.a<0.){float r=dot(at,at),g=exp(-r*5.)*(1.-s01(.7,1.,r)); o=vec4(tone.rgb*g*-tone.a,0.); return;}
+  float x=at.x*.5+.5,w=.86*pow(max(0.,sin(PI*pow(x,.8))),.8);
+  float edge=w-abs(at.y),a=s01(-.02,.04+haze,edge)*s01(0.,.05+haze*.4,x)*(1.-s01(.95-haze*.4,1.,x))*tone.a;
+  vec3 c=tone.rgb*(.72+.28*s01(0.,.5,abs(at.y)/max(w,.01)))*mix(.8,1.05,x);
+  o=vec4(c*a,a);
+}`;
+
+const fullVS = `#version 300 es
+out vec2 uv; void main(){uv=vec2(gl_VertexID==1?2.:0.,gl_VertexID==2?2.:0.);gl_Position=vec4(uv*2.-1.,0.,1.);}`;
+const finalFS = HEAD + `
+uniform sampler2D scene; uniform vec2 size,centre; uniform float glow; in vec2 uv; out vec4 o;
+vec3 blur(float lod,float r){
+  vec3 c=vec3(0.); vec2 px=exp2(lod)/size;
+  for(int i=0;i<8;i++){float a=float(i)*.785+lod; c+=textureLod(scene,uv+vec2(cos(a),sin(a))*px*r*(i%2==0?1.:.55),lod).rgb;}
+  return c/8.;
+}
+void main(){
+  vec4 s=texture(scene,uv);
+  vec2 d=(uv-centre)*size/min(size.y,size.x*1.5); float r=length(d);
+  vec3 bg=mix(vec3(.235,.052,.140),vec3(.128,.027,.084),s01(.1,1.2,r))+vec3(.085,.022,.030)*(1.-uv.y)*(1.-uv.y);
+  bg+=vec3(.25,.045,.125)*exp(-r*r*5.)*glow;
+  vec3 halo=blur(2.,1.1)*.16+blur(3.6,1.2)*.2+blur(5.,1.2)*.24+blur(6.2,1.2)*.2;
+  vec3 c=bg*(1.-s.a)+s.rgb; c=1.-(1.-c)*(1.-halo);
+  float n=fract(sin(dot(gl_FragCoord.xy,vec2(12.9898,78.233))+time)*43758.5453);
+  o=vec4(c+(n-.5)/160.,1.);
+}`;
+
+function program(vs, fs, attribs = []) {
+  const p = gl.createProgram();
+  for (const [type, src] of [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]]) {
+    const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s);
+    if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s));
+    gl.attachShader(p, s);
+  }
+  attribs.forEach((name, i) => gl.bindAttribLocation(p, i, name));
+  gl.linkProgram(p);
+  if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
+  const u = {};
+  for (let i = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS); i--;) { const {name} = gl.getActiveUniform(p, i); u[name] = gl.getUniformLocation(p, name); }
+  return {p, u};
+}
+const buffer = (data, target = gl.ARRAY_BUFFER) => { const b = gl.createBuffer(); gl.bindBuffer(target, b); gl.bufferData(target, data, gl.STATIC_DRAW); };
+const texture = (unit, filterMin, filterMag) => {
+  const t = gl.createTexture(); gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, t);
+  for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, filterMin], [gl.TEXTURE_MAG_FILTER, filterMag], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
+  return t;
+};
+
+/* ---------- Avvio ---------- */
+let clock = 0, spin = .35, push = 0, paused = false;
+
+async function start() {
+  const latin = PHRASES.filter(p => LATIN.test(p)).join('');
+  await Promise.race([Promise.all([document.fonts.load('italic 700 40px "EB Garamond"', latin), document.fonts.load('80px "Pinyon Script"', 'Per Tara')]).catch(() => {}), new Promise(r => setTimeout(r, 3000))]);
+  const {image, cells} = atlas(), items = compose(cells), STRIDE = 16, count = items.length / STRIDE;
+
+  const words = program(wordVS, wordFS, ['q', 'place', 'rect', 'from', 'info']);
+  const skin = program(skinVS, skinFS, ['q']);
+  const drift = program(driftVS, driftFS, ['q']);
+  const final = program(fullVS, finalFS);
+
+  // unità 0: parole, 1: curve, 2: scena
+  texture(0, gl.LINEAR_MIPMAP_LINEAR, gl.LINEAR);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, gl.RED, gl.UNSIGNED_BYTE, image); gl.generateMipmap(gl.TEXTURE_2D);
+  const aniso = gl.getExtension('EXT_texture_filter_anisotropic');
+  if (aniso) gl.texParameterf(gl.TEXTURE_2D, aniso.TEXTURE_MAX_ANISOTROPY_EXT, min(8, gl.getParameter(aniso.MAX_TEXTURE_MAX_ANISOTROPY_EXT)));
+  texture(1, gl.NEAREST, gl.NEAREST);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, COLS, ROWS, 0, gl.RGBA, gl.FLOAT, null);
+  const sceneTex = texture(2, gl.LINEAR_MIPMAP_LINEAR, gl.LINEAR);
+
+  // ogni parola è una striscia di 10 tratti, così si piega con il petalo
+  const SEG = 10, strip = []; for (let i = 0; i <= SEG; i++) strip.push(i / SEG, 0, i / SEG, 1);
+  const wordVAO = gl.createVertexArray(); gl.bindVertexArray(wordVAO);
+  buffer(new Float32Array(strip)); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+  buffer(items);
+  for (let i = 0; i < 4; i++) { gl.enableVertexAttribArray(i + 1); gl.vertexAttribPointer(i + 1, 4, gl.FLOAT, false, STRIDE * 4, i * 16); gl.vertexAttribDivisor(i + 1, 1); }
+
+  const driftVAO = gl.createVertexArray(); gl.bindVertexArray(driftVAO);
+  buffer(new Float32Array(strip)); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+
+  const GU = 28, GV = 64, grid = [], index = [];
+  for (let j = 0; j <= GV; j++) for (let i = 0; i <= GU; i++) grid.push(i / GU, j / GV);
+  for (let j = 0; j < GV; j++) for (let i = 0; i < GU; i++) { const a = j * (GU + 1) + i, b = a + GU + 1; index.push(a, a + 1, b, b, a + 1, b + 1); }
+  const skinVAO = gl.createVertexArray(); gl.bindVertexArray(skinVAO);
+  buffer(new Float32Array(grid)); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+  buffer(new Uint16Array(index), gl.ELEMENT_ARRAY_BUFFER);
+  const empty = gl.createVertexArray();
+
+  const soft = gl.createFramebuffer(), flat = gl.createFramebuffer(), colour = gl.createRenderbuffer(), depth = gl.createRenderbuffer();
+  let W = 0, H = 0, quality = 1;
+  function resize() {
+    const k = min(devicePixelRatio || 1, 2, sqrt(2.2e6 / (innerWidth * innerHeight))) * quality, w = max(1, Math.round(innerWidth * k)), h = max(1, Math.round(innerHeight * k));
+    if (w === W && h === H) return;
+    canvas.width = W = w; canvas.height = H = h;
+    gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, sceneTex);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, W, H, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, flat); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, sceneTex, 0);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, soft);
+    for (const [rb, format, point] of [[colour, gl.RGBA8, gl.COLOR_ATTACHMENT0], [depth, gl.DEPTH_COMPONENT24, gl.DEPTH_ATTACHMENT]]) {
+      gl.bindRenderbuffer(gl.RENDERBUFFER, rb); gl.renderbufferStorageMultisample(gl.RENDERBUFFER, 4, format, W, H);
+      gl.framebufferRenderbuffer(gl.FRAMEBUFFER, point, gl.RENDERBUFFER, rb);
+    }
+  }
+
+  function draw() {
+    const {A, opened} = pose(clock, spin), aspect = W / H, tan = Math.tan(.28);
+    const at = [lerp(0, -.05, opened), lerp(.2, .12, opened), lerp(0, .22, opened)];
+    const tall = lerp(.8, .88, opened), wide = lerp(.62, .93, opened);
+    const dist = max(tall / tan, wide / (tan * aspect)) * lerp(1.12, 1, smooth(0, OPEN_AT, clock));
+    const rise = lerp(.1, .2, opened), eye = add(at, [sin(clock * .13) * .12, sin(rise) * dist, cos(rise) * dist]);
+    const cz = norm(add(eye, at, -1)), cx = norm(cross([0, 1, 0], cz)), cy = cross(cz, cx);
+
+    gl.activeTexture(gl.TEXTURE1); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, COLS, ROWS, gl.RGBA, gl.FLOAT, table);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, soft); gl.viewport(0, 0, W, H);
+    gl.depthMask(true); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    gl.enable(gl.DEPTH_TEST); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    const pulse = heartbeat(clock), shift = .3 * smooth(1.45, 1.75, aspect) * smooth(DONE - 5, DONE + .5, clock);
+    for (const {p, u} of [skin, words, drift]) {
+      gl.useProgram(p); gl.uniform1i(u.curves, 1); gl.uniform1i(u.words, 0); gl.uniform1f(u.time, clock);
+      gl.uniform3fv(u.eye, eye); gl.uniform3fv(u.cx, cx); gl.uniform3fv(u.cy, cy); gl.uniform3fv(u.cz, cz);
+      gl.uniform2f(u.lens, 1 / (tan * aspect), 1 / tan); gl.uniform1f(u.ratio, image.width / image.height);
+      gl.uniform1f(u.scent, smooth(OPEN_AT + 4, DONE, clock) * (aspect < 1 ? 1 - .75 * smooth(DONE - 2, DONE, clock) : 1)); gl.uniform1f(u.amount, smooth(OPEN_AT + 1, OPEN_AT + 8, clock));
+      gl.uniform1f(u.pulse, pulse); gl.uniform1f(u.shift, shift);
+      if (p === skin.p) { gl.bindVertexArray(skinVAO); gl.drawElementsInstanced(gl.TRIANGLES, index.length, gl.UNSIGNED_SHORT, 0, ROWS); }
+      else {
+        gl.depthMask(false); gl.bindVertexArray(p === words.p ? wordVAO : driftVAO);
+        gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, strip.length / 2, p === words.p ? count : PETALS + LIGHTS);
+      }
+    }
+    gl.bindFramebuffer(gl.READ_FRAMEBUFFER, soft); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, flat);
+    gl.blitFramebuffer(0, 0, W, H, 0, 0, W, H, gl.COLOR_BUFFER_BIT, gl.NEAREST);
+    gl.activeTexture(gl.TEXTURE2); gl.generateMipmap(gl.TEXTURE_2D);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND);
+    gl.useProgram(final.p); gl.uniform1i(final.u.scene, 2); gl.uniform2f(final.u.size, W, H); gl.uniform1f(final.u.time, clock % 10);
+    gl.uniform2f(final.u.centre, .5 + shift / 2, lerp(.6, .56, opened));
+    gl.uniform1f(final.u.glow, .35 + smooth(4, 12, clock) * .35 + .5 * smooth(OPEN_AT, OPEN_AT + 5, clock) + .75 * pulse);
+    gl.bindVertexArray(empty); gl.drawArrays(gl.TRIANGLES, 0, 3);
+  }
+
+  let last = 0, slow = 0;
+  function frame(now) {
+    const gap = (now - last) / 1000, dt = min(gap, .05); last = now;
+    // se il dispositivo fatica, si riduce la risoluzione invece di andare a scatti
+    // (oltre .15 s non è fatica: è la scheda in secondo piano)
+    if (gap < .15) slow = gap > .026 ? slow + 1 : max(0, slow - 1);
+    if (slow > 40 && quality > .65) { quality *= .8; slow = 0; }
+    if (!paused) { clock += dt; spin += dt * .27 * smooth(SPIN_AT, DONE, clock); }
+    spin += push; push *= .94;
+    again.classList.toggle('on', clock > DONE + 2);
+    $('intro').classList.toggle('on', clock > .4 && clock < 4.4);
+    $('card').classList.toggle('on', clock > DONE - .5);
+    resize(); draw();
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(t => { last = t; frame(t); });
+}
+
+let grab = null;
+canvas.addEventListener('pointerdown', e => { grab = e.clientX; canvas.setPointerCapture(e.pointerId); });
+canvas.addEventListener('pointermove', e => { if (grab !== null) { push = lerp(push, -(e.clientX - grab) * .006, .6); grab = e.clientX; } });
+for (const end of ['pointerup', 'pointercancel']) canvas.addEventListener(end, () => grab = null);
+again.addEventListener('click', () => {
+  canvas.classList.add('off');
+  setTimeout(() => { clock = 0; spin = .35; canvas.classList.remove('off'); }, 900);
+});
+/* ---------- Musica: il Canone di Pachelbel, suonato piano ---------- */
+const BASS = [[50,57,62,66],[45,52,57,61],[47,54,59,62],[42,49,54,57],[43,50,55,59],[38,50,54,57],[43,50,55,59],[45,52,57,61]];
+const TUNE = [[78],[76],[74],[73],[71],[69],[71],[73],[74],[73],[71],[69],[67],[66],[67],[64],
+  [74,78],[81,79],[78,74],[78,76],[74,71],[74,81],[79,83],[81,79]];
+const BAR = 2.5;
+// un tasto: il timbro si scurisce mentre la nota si spegne
+function key(ctx, out, wave, note, at, loud, ring) {
+  const f = 440 * 2 ** ((note - 69) / 12), o = ctx.createOscillator(), g = ctx.createGain(), l = ctx.createBiquadFilter();
+  o.setPeriodicWave(wave); o.frequency.value = f; o.detune.value = random() * 5 - 2.5;
+  l.type = 'lowpass'; l.frequency.setValueAtTime(min(9000, f * 6), at); l.frequency.exponentialRampToValueAtTime(f * 1.5, at + ring);
+  g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(loud, at + .012); g.gain.exponentialRampToValueAtTime(.0004, at + ring);
+  o.connect(l).connect(g).connect(out); o.start(at); o.stop(at + ring + .05);
+}
+function bar(ctx, out, wave, n, at) {
+  const chord = BASS[n % 8], human = () => random() * .022;
+  [0,1,2,3,2,3,1,2].forEach((c, i) => key(ctx, out, wave, chord[c], at + i * BAR / 8 + human(), (i ? .055 : .1) * (.85 + random() * .3), i ? 2.4 : 4.2));
+  if (n >= 8) { const notes = TUNE[(n - 8) % TUNE.length]; notes.forEach((m, i) => key(ctx, out, wave, m, at + i * BAR / notes.length + human(), .12, 3.4)); }
+}
+function piano(ctx) {
+  const wave = ctx.createPeriodicWave(new Float32Array(7), new Float32Array([0, 1, .38, .16, .09, .03, .02]));
+  const master = ctx.createGain(), room = ctx.createConvolver(), wet = ctx.createGain(), len = ctx.sampleRate * 3.2;
+  const echo = ctx.createBuffer(2, len, ctx.sampleRate);
+  for (let c = 0; c < 2; c++) { const d = echo.getChannelData(c); let y = 0; for (let i = 0; i < len; i++) { y += .35 * ((random() * 2 - 1) - y); d[i] = y * pow(1 - i / len, 3); } }
+  room.buffer = echo; wet.gain.value = .55;
+  master.connect(ctx.destination); master.connect(room).connect(wet).connect(ctx.destination);
+  return {wave, master};
+}
+let sound = null;
+$('play').addEventListener('click', async () => {
+  const on = $('play').getAttribute('aria-pressed') !== 'true';
+  $('play').setAttribute('aria-pressed', on); $('play').textContent = on ? 'Spegni la musica' : 'Musica';
+  if (!sound) {
+    const ctx = new AudioContext(); sound = {ctx, ...piano(ctx), n: 0, next: 0, on: false}; sound.master.gain.value = 0;
+    setInterval(() => {
+      if (ctx.state !== 'running') return;
+      sound.next = max(sound.next, ctx.currentTime + .1);
+      while (sound.next < ctx.currentTime + 2) { bar(ctx, sound.master, sound.wave, sound.n++, sound.next); sound.next += BAR; }
+    }, 400);
+  }
+  sound.on = on;
+  if (on) await sound.ctx.resume();
+  sound.master.gain.setTargetAtTime(on ? 1.6 : 0, sound.ctx.currentTime, on ? .6 : .35);
+  if (!on) setTimeout(() => sound.on || sound.ctx.suspend(), 1800);
+});
+document.addEventListener('visibilitychange', () => sound?.on && (document.hidden ? sound.ctx.suspend() : sound.ctx.resume()));
+
+canvas.addEventListener('webglcontextlost', e => e.preventDefault());
+canvas.addEventListener('webglcontextrestored', () => location.reload());
+
+if (gl) start(); else { canvas.hidden = true; $('no').hidden = false; }
+</script>
+</body>
+</html>
