@@ -39,7 +39,7 @@ button:focus-visible{outline:2px solid #ffb3cf;outline-offset:2px}
 @media (max-aspect-ratio:1/1){
   #card{left:0;right:0;top:max(12px,3vh);bottom:auto;text-align:center;font-size:min(25vw,170px)}
   #card small{max-width:none;margin:.3em 0 0}
-  nav{left:0;right:0;justify-content:center}
+  nav{left:10px;right:10px;justify-content:space-between}
 }
 p{position:fixed;inset:0;margin:auto;height:max-content;max-width:26em;padding:0 24px;text-align:center;line-height:1.4}
 </style>
@@ -283,6 +283,10 @@ const norm = a => { const l = hypot(...a) || 1; return a.map(x => x / l); };
 const cross = (a, b) => [a[1]*b[2]-a[2]*b[1], a[2]*b[0]-a[0]*b[2], a[0]*b[1]-a[1]*b[0]];
 const add = (a, b, k = 1) => a.map((x, i) => x + b[i] * k);
 
+/* ---------- Schermo: il telefono ha parole più grandi, in verticale cambia l'inquadratura ---------- */
+const SMALL = min(innerWidth, innerHeight) < 600;
+let upright = innerHeight > innerWidth;
+
 /* ---------- Tempi dell'animazione, in secondi ---------- */
 const WORDS_AT = 3.4, BEAT_AT = 14.2, OPEN_AT = 17, OPEN_FOR = 8.5, SPIN_AT = 22, DONE = 27;
 // il battito del cuore: due colpi ravvicinati, poi una pausa
@@ -350,7 +354,7 @@ function pose(t, spin) {
   const bend = Math.acos(A[1]), side = norm([-A[0], 0, -A[2]]), down = [0, -1, 0];
   curve(9, O, side, down, {kind: GREEN, tube: 1, spin: -spin, L: STEM, theta: v => bend * pow(1 - v, 4), width: v => .027 + .02 * pow(1 - v, 26)});
   const stemAt = v => { const i = (9 * COLS + Math.round(v * (M - 1))) * 4; return add(add(O, side, table[i]), down, table[i + 1]); };
-  [[.2, 2.75, .72], [.28, .35, .8], [.37, 3.6, .66]].forEach(([v, a, L], i) => {
+  (upright ? [[.2, 2.75, .8], [.3, .35, .88], [.41, 2.95, .8]] : [[.2, 2.75, .72], [.28, .35, .8], [.37, 3.6, .66]]).forEach(([v, a, L], i) => {
     const w = sin(t * .5 + i * 2) * .03;
     curve(6 + i, stemAt(v), [cos(a), 0, sin(a) * .8 + .2], [0, 1, 0], {kind: GREEN, L, theta: s => .42 + 1.35 * pow(s, 1.4) + w * s, width: leafShape});
   });
@@ -446,7 +450,7 @@ function compose(cells) {
     }
   };
   for (let k = 0; k < 6; k++) for (const face of [1, -1])
-    cover(k, face, k < 3 ? 10 : 12, 1, v => petalWidth(k) * petalShape(v), .02, .995);
+    cover(k, face, SMALL ? (k < 3 ? 7 : 8) : k < 3 ? 10 : 12, 1, v => petalWidth(k) * petalShape(v), .02, .995);
   for (let k = 6; k < 9; k++) for (const face of [1, -1]) cover(k, face, 4, .73, leafShape, .02, .97);
   cover(9, -1, 5, STEM, () => .027 * PI, 0, 1);
   for (let k = 10; k < 17; k++) cover(k, -1, 3, .66, () => .008 * PI, .03, 1);
@@ -521,7 +525,7 @@ vec3 shade(vec3 n){
 
 const wordVS = HEAD + SURFACE + LIGHT + `
 in vec2 q; in vec4 place,rect,from,info;
-uniform float ratio,scent,pulse;
+uniform float ratio,scent,pulse,big,tall,far;
 out vec2 uv; out vec4 col;
 void main(){
   uv=mix(rect.xy,rect.zw,q);
@@ -533,8 +537,8 @@ void main(){
     vec3 R=normalize(cross(A.xyz,vec3(.2,.1,1.))),Q=cross(A.xyz,R);
     P=A.xyz*(.5+life*.7)+vec3(0.,life*.9,0.)+(R*cos(turn)+Q*sin(turn))*wide;
     P-=cz*(max(0.,dot(P,cz))+.3);
-    float h=.026+.016*from.z; P+=cx*c.x*h*aspect+cy*c.y*h;
-    a=scent*.5*s01(.22,.5,life)*(1.-s01(.6,1.,life));
+    float h=(.026+.016*from.z)*mix(1.,big,2.); P+=cx*c.x*h*aspect+cy*c.y*h;
+    a=scent*.5*mix(s01(.22,.5,life)*(1.-s01(.6,1.,life)),s01(.08,.22,life)*(1.-s01(.2,.33,life)),tall);
     col=vec4(mix(vec3(1.,.52,.72),vec3(1.,.82,.89),from.z),a);
     gl_Position=project(P); return;
   }
@@ -544,19 +548,20 @@ void main(){
   float land=s01(.5,.98,g);
   float u=mix(place.x,place.y,face>0.?q.y:1.-q.y),v=mix(place.z,place.w,q.x);
   Spot s=surf(k,u,v),m=surf(k,(place.x+place.y)*.5,(place.z+place.w)*.5);
-  vec3 onPetal=s.p+s.n*face*.0035;
+  vec3 onPetal=s.p+s.n*face*(.0035+.012*(big-1.));
 
-  vec3 fly=from.xyz+.16*sin(time*.5+seed*vec3(40.,70.,90.));
+  vec3 fly=from.xyz*mix(vec3(1.),vec3(.62,1.2,.95),tall)+.16*sin(time*.5+seed*vec3(40.,70.,90.));
   float w=(1.-e)*(1.6+seed*1.4),cw=cos(w),sw=sin(w);
   fly=mix(fly,m.p,e); vec3 rel=fly-m.p; rel.xz=mat2(cw,sw,-sw,cw)*rel.xz; fly=m.p+rel;
   fly.y+=sin(e*PI)*(seed-.5)*.7;
-  float r=(1.-e)*(seed-.5)*.5,h=mix(.055+.05*fract(seed*7.),.045,e);
+  float r=(1.-e)*(seed-.5)*.5,h=mix(.055+.05*fract(seed*7.),.045,e)*big;
   vec2 cr=mat2(cos(r),sin(r),-sin(r),cos(r))*(c*vec2(h*aspect,h));
   P=mix(fly+cx*cr.x+cy*cr.y,onPetal,land);
 
   vec3 view=normalize(eye-P); float facing=dot(s.n*face,view);
   float appear=s01(-1.7,0.,time-from.w)*s01(3.,4.6,time)*s01(.5,1.5,distance(eye,P));
-  a=appear*mix(mix(.85,.3,s01(3.,8.,distance(eye,P))),s01(-.02,.2,facing),land);
+  a=appear*mix(mix(.85,.3,s01(3.,8.,distance(eye,P)/far)),s01(-.02,.2,facing),land);
+  a*=mix(1.,.16,step(1.01,big)*step(fract(seed*31.),.5)*(1.-land));
   float kind=cell(M+3,k).z;
   vec3 base=tint(kind,(place.x+place.y)*.5,(place.z+place.w)*.5);
   if(kind<.5&&face>0.) base*=mix(1.,mix(.38,1.,s01(.05,.42,v)),land);   // ombra nel cuore del fiore
@@ -602,14 +607,14 @@ void main(){
 // petali che cadono (i primi PETALS) e piccole luci che salgono
 const PETALS = 34, LIGHTS = 80;
 const driftVS = HEAD + SURFACE + `
-in vec2 q; uniform float amount; out vec2 at; out vec4 tone; out float haze;
+in vec2 q; uniform float amount,far; uniform vec2 room; out vec2 at; out vec4 tone; out float haze;
 float rnd(float n){return fract(sin(n*127.1+3.7)*43758.5453);}
 void main(){
   float i=float(gl_InstanceID),a=rnd(i),b=rnd(i+50.),c=rnd(i+100.),d=rnd(i+150.);
   at=q*2.-1.; vec3 P;
   if(gl_InstanceID<${PETALS}){
     float life=fract(time*(.028+.02*b)+a),near=rnd(i+200.);
-    vec3 home=cx*(c*2.-1.)*2.3+cz*mix(-1.6,2.1,near)+cy*mix(1.75,-1.75,life);
+    vec3 home=cx*(c*2.-1.)*room.x+cz*mix(-1.6,2.1,near)*far+cy*mix(room.y,-room.y,life);
     home+=cx*(.22*sin(time*.55+a*20.)+.3*(life-.5))+cz*.12*cos(time*.43+b*20.);
     float s=mix(.05,.085,d),x=at.x*s,y=at.y*s*.5;
     vec3 v=vec3(x,y,.3*x*x/s-.45*y*y/s),n=vec3(0.,0.,1.);
@@ -623,8 +628,8 @@ void main(){
     tone=vec4(mix(vec3(.90,.30,.54),vec3(1.,.58,.75),turn),s01(.06,.34,turn)*amount*s01(0.,.12,life)*(1.-s01(.86,1.,life))*mix(.85,.4,s01(.9,2.1,mix(-1.6,2.1,near))));
   } else {
     float life=fract(time*(.022+.02*b)+a);
-    P=cx*(c*2.-1.)*2.2+cz*(d*3.-1.9)+cy*mix(-1.5,1.5,life)+cx*.12*sin(time*.4+a*30.);
-    float s=mix(.008,.026,b*b); P+=(cx*at.x+cy*at.y)*s;
+    P=cx*(c*2.-1.)*room.x+cz*(d*3.-1.9)*far+cy*mix(-room.y,room.y,life)*.86+cx*.12*sin(time*.4+a*30.);
+    float s=mix(.008,.026,b*b)*mix(1.,far,.6); P+=(cx*at.x+cy*at.y)*s;
     float twinkle=.45+.55*sin(time*(1.+c*1.6)+a*40.);
     tone=vec4(vec3(1.,.70,.74),-(.25+.75*amount)*max(0.,twinkle)*sin(life*PI)*.8); haze=0.;
   }
@@ -722,9 +727,11 @@ async function start() {
   const empty = gl.createVertexArray();
 
   const soft = gl.createFramebuffer(), flat = gl.createFramebuffer(), colour = gl.createRenderbuffer(), depth = gl.createRenderbuffer();
-  let W = 0, H = 0, quality = 1;
+  let W = 0, H = 0, quality = 1, cardRoom = 0;
   function resize() {
-    const k = min(devicePixelRatio || 1, 2, sqrt(2.2e6 / (innerWidth * innerHeight))) * quality, w = max(1, Math.round(innerWidth * k)), h = max(1, Math.round(innerHeight * k));
+    const cw = canvas.clientWidth, ch = canvas.clientHeight;
+    const k = min(devicePixelRatio || 1, SMALL ? 2.5 : 2, sqrt(2.2e6 / (cw * ch))) * quality, w = max(1, Math.round(cw * k)), h = max(1, Math.round(ch * k));
+    upright = ch > cw; cardRoom = $('card').offsetHeight / ch;
     if (w === W && h === H) return;
     canvas.width = W = w; canvas.height = H = h;
     gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, sceneTex);
@@ -740,8 +747,10 @@ async function start() {
   function draw() {
     const {A, opened} = pose(clock, spin), aspect = W / H, tan = Math.tan(.28);
     const at = [lerp(0, -.05, opened), lerp(.2, .12, opened), lerp(0, .22, opened)];
-    const tall = lerp(.8, .88, opened), wide = lerp(.62, .93, opened);
+    const tall = lerp(.8, upright ? 1.3 : .88, opened), wide = upright ? lerp(.5, .82, opened) : lerp(.62, .93, opened);
     const dist = max(tall / tan, wide / (tan * aspect)) * lerp(1.12, 1, smooth(0, OPEN_AT, clock));
+    // in verticale il fiore scende quanto basta per stare sotto la dedica
+    if (upright) at[1] += 2 * dist * tan * lerp(.02, min(.13, max(.03, (cardRoom + .93) / 2 - .5)), smooth(DONE - 6, DONE, clock));
     const rise = lerp(.1, .2, opened), eye = add(at, [sin(clock * .13) * .12, sin(rise) * dist, cos(rise) * dist]);
     const cz = norm(add(eye, at, -1)), cx = norm(cross([0, 1, 0], cz)), cy = cross(cz, cx);
 
@@ -754,8 +763,9 @@ async function start() {
       gl.useProgram(p); gl.uniform1i(u.curves, 1); gl.uniform1i(u.words, 0); gl.uniform1f(u.time, clock);
       gl.uniform3fv(u.eye, eye); gl.uniform3fv(u.cx, cx); gl.uniform3fv(u.cy, cy); gl.uniform3fv(u.cz, cz);
       gl.uniform2f(u.lens, 1 / (tan * aspect), 1 / tan); gl.uniform1f(u.ratio, image.width / image.height);
-      gl.uniform1f(u.scent, smooth(OPEN_AT + 4, DONE, clock) * (aspect < 1 ? 1 - .75 * smooth(DONE - 2, DONE, clock) : 1)); gl.uniform1f(u.amount, smooth(OPEN_AT + 1, OPEN_AT + 8, clock));
-      gl.uniform1f(u.pulse, pulse); gl.uniform1f(u.shift, shift);
+      gl.uniform1f(u.scent, smooth(OPEN_AT + 4, DONE, clock)); gl.uniform1f(u.amount, smooth(OPEN_AT + 1, OPEN_AT + 8, clock));
+      gl.uniform1f(u.pulse, pulse); gl.uniform1f(u.big, SMALL ? 1.25 : 1); gl.uniform1f(u.tall, upright ? 1 : 0); gl.uniform1f(u.far, upright ? dist / 3.07 : 1);
+      gl.uniform2f(u.room, upright ? dist * tan * aspect * 1.25 : 2.3, upright ? dist * tan * 1.15 : 1.75); gl.uniform1f(u.shift, shift);
       if (p === skin.p) { gl.bindVertexArray(skinVAO); gl.drawElementsInstanced(gl.TRIANGLES, index.length, gl.UNSIGNED_SHORT, 0, ROWS); }
       else {
         gl.depthMask(false); gl.bindVertexArray(p === words.p ? wordVAO : driftVAO);
@@ -767,18 +777,21 @@ async function start() {
     gl.activeTexture(gl.TEXTURE2); gl.generateMipmap(gl.TEXTURE_2D);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND);
     gl.useProgram(final.p); gl.uniform1i(final.u.scene, 2); gl.uniform2f(final.u.size, W, H); gl.uniform1f(final.u.time, clock % 10);
-    gl.uniform2f(final.u.centre, .5 + shift / 2, lerp(.6, .56, opened));
+    gl.uniform2f(final.u.centre, .5 + shift / 2, upright ? lerp(.58, .5, smooth(DONE - 6, DONE, clock)) : lerp(.6, .56, opened));
     gl.uniform1f(final.u.glow, .35 + smooth(4, 12, clock) * .35 + .5 * smooth(OPEN_AT, OPEN_AT + 5, clock) + .75 * pulse);
     gl.bindVertexArray(empty); gl.drawArrays(gl.TRIANGLES, 0, 3);
   }
 
-  let last = 0, slow = 0;
+  let last = 0, mean = .016, before = 0, check = 0, settled = false;
   function frame(now) {
     const gap = (now - last) / 1000, dt = min(gap, .05); last = now;
-    // se il dispositivo fatica, si riduce la risoluzione invece di andare a scatti
-    // (oltre .15 s non è fatica: è la scheda in secondo piano)
-    if (gap < .15) slow = gap > .026 ? slow + 1 : max(0, slow - 1);
-    if (slow > 40 && quality > .65) { quality *= .8; slow = 0; }
+    // se il dispositivo fatica si riduce la risoluzione invece di andare a scatti; se non serve
+    // (per esempio risparmio energetico a 30 immagini al secondo) si torna alla piena qualità
+    if (gap > 0 && gap < .15) mean = lerp(mean, gap, .04);
+    if (!settled && mean > .025 && now > check) {
+      if (before && mean > before * .88) { quality = 1; settled = true; }
+      else { before = mean; quality *= .8; check = now + 2500; settled = quality < .55; }
+    }
     if (!paused) { clock += dt; spin += dt * .27 * smooth(SPIN_AT, DONE, clock); }
     spin += push; push *= .94;
     again.classList.toggle('on', clock > DONE + 2);
